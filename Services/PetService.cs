@@ -174,6 +174,16 @@ public class PetService : IPetService
             filters.Add(builder.Eq(pet => pet.DeletedAt, null));
         }
 
+        if (filter.OnlyArchived)
+        {
+            filters.Add(builder.Ne(pet => pet.ArchivedAt, null));
+        }
+        else if (!filter.IncludeArchived)
+        {
+            filters.Add(builder.Eq(pet => pet.ArchivedAt, null));
+        }
+        filters.Add(builder.Eq(pet => pet.HiddenAt, null));
+
         var query = filters.Count == 0 ? builder.Empty : builder.And(filters);
         var skip = (filter.PageNumber - 1) * filter.PageSize;
         var totalCount = await _pets.CountDocumentsAsync(query, cancellationToken: cancellationToken);
@@ -196,9 +206,10 @@ public class PetService : IPetService
         if (!ObjectId.TryParse(id, out _)) return null;
 
         var pet = await _pets.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
-        if (pet is null || (pet.DeletedAt.HasValue && !isAdministrator)) return null;
+        if (pet is null || ((pet.DeletedAt.HasValue || pet.HiddenAt.HasValue) && !isAdministrator)) return null;
         if (isAdministrator || CanEdit(pet, viewerUserId)) return ToResponse(pet);
         if (pet.Visibility == PetProfileVisibility.PUBLIC) return ToResponse(pet);
+        if (await PetHealthAccess.HasVetAccessAsync(_pets, id, viewerUserId, PetAccess.View, cancellationToken)) return ToResponse(pet);
 
         if (pet.Visibility == PetProfileVisibility.FOLLOWERS_ONLY && ObjectId.TryParse(viewerUserId, out _))
         {
@@ -224,6 +235,7 @@ public class PetService : IPetService
             .FirstOrDefaultAsync(cancellationToken);
         if (existingPet is null) return null;
         if (!CanEdit(existingPet, currentUserId) && !isAdministrator) throw new PetPermissionException();
+        if (existingPet.ArchivedAt.HasValue) throw new PetArchivedException();
         if (request.CoTutorIds is not null && !isAdministrator && existingPet.OwnerId != currentUserId)
         {
             throw new PetPermissionException();
@@ -299,6 +311,62 @@ public class PetService : IPetService
             .Set(item => item.UpdatedAt, now);
         await _pets.UpdateOneAsync(item => item.Id == id && item.DeletedAt == null, update, cancellationToken: cancellationToken);
         return true;
+    }
+
+    public async Task<PetResponseDto?> ArchiveAsync(
+        string id,
+        ArchivePetRequest request,
+        string? currentUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var pet = await FindOwnedPetAsync(id, currentUserId, cancellationToken);
+        if (pet is null) return null;
+        if (pet.ArchivedAt.HasValue) throw new PetArchivedException();
+
+        var now = DateTime.UtcNow;
+        var update = Builders<Pet>.Update
+            .Set(item => item.ArchivedAt, now)
+            .Set(item => item.ArchiveReason, request.Reason)
+            .Set(item => item.ArchiveNote, request.Reason == PetArchiveReason.OTHER ? NormalizeOptional(request.Note) : null)
+            .Set(item => item.UpdatedAt, now);
+        // Pet falecido arquivado passa a constar como falecido no perfil.
+        if (request.Reason == PetArchiveReason.DECEASED) update = update.Set(item => item.Status, PetStatus.DECEASED);
+
+        return await ApplyOwnerUpdateAsync(pet, update, cancellationToken);
+    }
+
+    public async Task<PetResponseDto?> UnarchiveAsync(
+        string id,
+        string? currentUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var pet = await FindOwnedPetAsync(id, currentUserId, cancellationToken);
+        if (pet is null) return null;
+
+        var update = Builders<Pet>.Update
+            .Set(item => item.ArchivedAt, null)
+            .Set(item => item.ArchiveReason, null)
+            .Set(item => item.ArchiveNote, null)
+            .Set(item => item.UpdatedAt, DateTime.UtcNow);
+        return await ApplyOwnerUpdateAsync(pet, update, cancellationToken);
+    }
+
+    private async Task<Pet?> FindOwnedPetAsync(string id, string? currentUserId, CancellationToken cancellationToken)
+    {
+        if (!ObjectId.TryParse(id, out _)) return null;
+        var pet = await _pets.Find(item => item.Id == id && item.DeletedAt == null).FirstOrDefaultAsync(cancellationToken);
+        if (pet is not null && pet.OwnerId != currentUserId) throw new PetPermissionException();
+        return pet;
+    }
+
+    private async Task<PetResponseDto?> ApplyOwnerUpdateAsync(Pet pet, UpdateDefinition<Pet> update, CancellationToken cancellationToken)
+    {
+        var updated = await _pets.FindOneAndUpdateAsync(
+            item => item.Id == pet.Id && item.OwnerId == pet.OwnerId && item.DeletedAt == null,
+            update,
+            new FindOneAndUpdateOptions<Pet> { ReturnDocument = ReturnDocument.After },
+            cancellationToken);
+        return updated is null ? null : ToResponse(updated);
     }
 
     public async Task<bool> CanEditAsync(
@@ -462,5 +530,8 @@ public class PetService : IPetService
         pet.PostsCount,
         pet.CreatedAt,
         pet.UpdatedAt,
-        pet.DeletedAt);
-}
+        pet.DeletedAt,
+        pet.ArchivedAt,
+        pet.ArchiveReason,
+        pet.ArchiveNote);
+}

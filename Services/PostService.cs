@@ -48,6 +48,7 @@ public class PostService : IPostService
             .FirstOrDefaultAsync(cancellationToken);
         if (pet is null) throw new PostPetNotFoundException();
         if (!isAdministrator && !CanEdit(pet, currentUserId)) throw new PostPermissionException();
+        if (pet.ArchivedAt.HasValue) throw new PostPetArchivedException();
 
         var authorExists = await _users.Find(user => user.Id == authorUserId && user.Status == UserStatus.ACTIVE)
             .AnyAsync(cancellationToken);
@@ -161,6 +162,7 @@ public class PostService : IPostService
 
         if (!isAdministrator)
         {
+            filters.Add(builder.Eq(post => post.HiddenAt, null));
             filters.Add(await BuildVisibilityFilterAsync(viewerUserId, cancellationToken));
         }
 
@@ -177,6 +179,54 @@ public class PostService : IPostService
         return new PagedResult<PostResponseDto>(posts.Select(ToResponse).ToList(), totalCount, filter.PageNumber, filter.PageSize);
     }
 
+    public async Task<PagedResult<PostResponseDto>> GetFeedAsync(
+        string? viewerUserId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureObjectId(viewerUserId, "userId");
+        var builder = Builders<Post>.Filter;
+        var ownPetIds = await GetEditablePetIdsAsync(viewerUserId!, cancellationToken);
+        var followedPetIds = (await _petFollowers
+                .Find(follower => follower.FollowerUserId == viewerUserId)
+                .Project(follower => follower.PetId)
+                .ToListAsync(cancellationToken))
+            .Except(ownPetIds)
+            .ToList();
+
+        // Pets próprios mostram tudo; pets seguidos mostram posts públicos e só para seguidores.
+        var sources = new List<FilterDefinition<Post>>();
+        if (ownPetIds.Count > 0) sources.Add(builder.In(post => post.PetId, ownPetIds));
+        if (followedPetIds.Count > 0)
+        {
+            sources.Add(builder.In(post => post.PetId, followedPetIds) &
+                        builder.In(post => post.Visibility, new[] { PostVisibility.PUBLIC, PostVisibility.FOLLOWERS_ONLY }));
+        }
+
+        if (sources.Count == 0) return new PagedResult<PostResponseDto>([], 0, pageNumber, pageSize);
+
+        var query = builder.Eq(post => post.DeletedAt, null) & builder.Eq(post => post.HiddenAt, null) & builder.Or(sources);
+        var totalCount = await _posts.CountDocumentsAsync(query, cancellationToken: cancellationToken);
+        var posts = await _posts.Find(query)
+            .SortByDescending(post => post.CreatedAt)
+            .ThenBy(post => post.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Limit(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<PostResponseDto>(posts.Select(ToResponse).ToList(), totalCount, pageNumber, pageSize);
+    }
+
+    private async Task<List<string>> GetEditablePetIdsAsync(string userId, CancellationToken cancellationToken)
+    {
+        var userObjectId = ObjectId.Parse(userId);
+        return await _pets
+            .Find(pet => pet.DeletedAt == null && (pet.OwnerId == userId || pet.CoTutorIds.Contains(userObjectId)))
+            .Project(pet => pet.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<PostResponseDto?> GetByIdAsync(
         string id,
         string? viewerUserId,
@@ -188,7 +238,7 @@ public class PostService : IPostService
         var post = await _posts.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (post is null) return null;
         if (isAdministrator) return ToResponse(post);
-        if (post.DeletedAt.HasValue) return null;
+        if (post.DeletedAt.HasValue || post.HiddenAt.HasValue) return null;
 
         return await CanViewAsync(post, viewerUserId, cancellationToken) ? ToResponse(post) : null;
     }

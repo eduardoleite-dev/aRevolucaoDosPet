@@ -66,6 +66,15 @@ public class CreatePostRequest : PostWriteRequest
     public List<PostMediaDto> Media { get; set; } = [];
 }
 
+public class PostFeedFilter
+{
+    [Range(1, 1_000_000)]
+    public int PageNumber { get; set; } = 1;
+
+    [Range(1, 100)]
+    public int PageSize { get; set; } = 20;
+}
+
 public class PostSearchFilter
 {
     [Range(1, 1_000_000)]

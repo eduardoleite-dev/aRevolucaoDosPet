@@ -22,4 +22,8 @@ public interface IPetFollowerService
         string petId,
         PetFollowerSearchFilter filter,
         CancellationToken cancellationToken = default);
+    Task<PagedResult<PetPublicProfileDto>> GetFollowingAsync(
+        string userId,
+        PetFollowingFilter filter,
+        CancellationToken cancellationToken = default);
 }

@@ -16,6 +16,12 @@ public interface IPostService
         bool isAdministrator,
         CancellationToken cancellationToken = default);
 
+    Task<PagedResult<PostResponseDto>> GetFeedAsync(
+        string? viewerUserId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<PostResponseDto?> GetByIdAsync(
         string id,
         string? viewerUserId,
@@ -39,3 +45,4 @@ public interface IPostService
 public sealed class PostPetNotFoundException : Exception;
 public sealed class PostAuthorNotFoundException : Exception;
 public sealed class PostPermissionException : Exception;
+public sealed class PostPetArchivedException : Exception;

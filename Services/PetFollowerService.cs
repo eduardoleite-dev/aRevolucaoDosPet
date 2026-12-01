@@ -2,6 +2,7 @@ using aRevolucaoDosPet.DTOs;
 using aRevolucaoDosPet.Enums;
 using aRevolucaoDosPet.Models;
 using aRevolucaoDosPet.Services.Interfaces;
+using aRevolucaoDosPet.Services.Notifications;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -13,8 +14,11 @@ public class PetFollowerService : IPetFollowerService
     private readonly IMongoCollection<Pet> _pets;
     private readonly IMongoCollection<User> _users;
 
-    public PetFollowerService(IMongoDatabase database)
+    private readonly INotificationPublisher _publisher;
+
+    public PetFollowerService(IMongoDatabase database, INotificationPublisher publisher)
     {
+        _publisher = publisher;
         _followers = database.GetCollection<PetFollower>("PetFollowers");
         _pets = database.GetCollection<Pet>("Pets");
         _users = database.GetCollection<User>("Users");
@@ -44,6 +48,12 @@ public class PetFollowerService : IPetFollowerService
         }
 
         await IncrementCountAsync(petId, followers: 1, following: 0, cancellationToken);
+        await _publisher.NotifyPetTutorsAsync(new PetNotification(
+            petId,
+            userId,
+            NotificationType.NEW_FOLLOWER,
+            "Novo seguidor",
+            "{actor} começou a seguir {pet}."), cancellationToken);
         return ToResponse(follower);
     }
 
@@ -142,6 +152,32 @@ public class PetFollowerService : IPetFollowerService
         return new PagedResult<PetFollowerResponseDto>(followers.Select(ToResponse).ToList(), totalCount, filter.PageNumber, filter.PageSize);
     }
 
+    public async Task<PagedResult<PetPublicProfileDto>> GetFollowingAsync(
+        string userId,
+        PetFollowingFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureObjectId(userId, "userId");
+        var query = Builders<PetFollower>.Filter.Eq(follower => follower.FollowerUserId, userId);
+        var totalCount = await _followers.CountDocumentsAsync(query, cancellationToken: cancellationToken);
+        var petIds = await _followers.Find(query)
+            .SortByDescending(follower => follower.CreatedAt)
+            .ThenBy(follower => follower.Id)
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Limit(filter.PageSize)
+            .Project(follower => follower.PetId)
+            .ToListAsync(cancellationToken);
+
+        var pets = await _pets.Find(pet => petIds.Contains(pet.Id) && pet.DeletedAt == null && pet.HiddenAt == null)
+            .ToListAsync(cancellationToken);
+        var items = petIds.Select(id => pets.FirstOrDefault(pet => pet.Id == id))
+            .OfType<Pet>()
+            .Select(ToPublicProfile)
+            .ToList();
+
+        return new PagedResult<PetPublicProfileDto>(items, totalCount, filter.PageNumber, filter.PageSize);
+    }
+
     private async Task<Pet> GetFollowablePetAsync(string petId, CancellationToken cancellationToken)
     {
         var pet = await _pets.Find(item => item.Id == petId && item.DeletedAt == null)
@@ -185,10 +221,28 @@ public class PetFollowerService : IPetFollowerService
         filters.Add(new BsonDocumentFilterDefinition<PetFollower>(new BsonDocument(field, objectId)));
     }
 
+    private static PetPublicProfileDto ToPublicProfile(Pet pet) => new(
+        pet.Id,
+        pet.Name,
+        pet.Username,
+        pet.Bio,
+        pet.AvatarUrl,
+        pet.CoverUrl,
+        pet.Species,
+        pet.Breed,
+        pet.Sex,
+        pet.Color,
+        pet.Status,
+        pet.Visibility,
+        pet.FollowersCount,
+        pet.PostsCount,
+        pet.CreatedAt,
+        pet.ArchivedAt);
+
     private static PetFollowerResponseDto ToResponse(PetFollower follower) => new(
         follower.Id,
         follower.PetId,
         follower.FollowerUserId,
         follower.FollowerPetId,
         follower.CreatedAt);
-}
+}

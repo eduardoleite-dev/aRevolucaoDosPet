@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using aRevolucaoDosPet.DTOs;
+using aRevolucaoDosPet.Extensions;
 using aRevolucaoDosPet.Enums;
 using aRevolucaoDosPet.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -20,7 +21,7 @@ public class VaccinesController : ControllerBase
     }
 
     private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
-    private bool IsAdministrator => false;
+    private bool IsAdministrator => User.IsAdministrator();
 
     [HttpGet]
     [ProducesResponseType<PagedResult<VaccineResponseDto>>(StatusCodes.Status200OK)]

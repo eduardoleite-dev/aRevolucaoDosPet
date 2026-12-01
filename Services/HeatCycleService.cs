@@ -87,7 +87,7 @@ public class HeatCycleService : IHeatCycleService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var cycle = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var cycle = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.View, cancellationToken);
         return cycle is null ? null : ToResponse(cycle);
     }
 
@@ -98,7 +98,7 @@ public class HeatCycleService : IHeatCycleService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var cycle = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var cycle = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (cycle is null) return null;
         await RequireFemalePetAsync(cycle.PetId, currentUserId, isAdministrator, cancellationToken);
 
@@ -113,7 +113,7 @@ public class HeatCycleService : IHeatCycleService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var cycle = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var cycle = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (cycle is null) return false;
 
         var result = await _heatCycles.DeleteOneAsync(item => item.Id == id, cancellationToken);
@@ -129,7 +129,7 @@ public class HeatCycleService : IHeatCycleService
         var pet = await _pets.Find(item => item.Id == petId && item.DeletedAt == null)
             .FirstOrDefaultAsync(cancellationToken);
         if (pet is null) throw new HeatCyclePetNotFoundException();
-        if (!isAdministrator && !PetRecordHelper.CanEdit(pet, currentUserId)) throw new RecordPermissionException();
+        await PetRecordHelper.EnsureAccessAsync(_pets, pet, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (pet.Sex != Sex.FEMALE) throw new HeatCyclePetSexException();
         return pet;
     }
@@ -138,13 +138,14 @@ public class HeatCycleService : IHeatCycleService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
         var cycle = await _heatCycles.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (cycle is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, cycle.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, cycle.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? cycle
             : null;
     }

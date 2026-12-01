@@ -101,7 +101,7 @@ public class ExpenseService : IExpenseService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var expense = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var expense = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.View, cancellationToken);
         return expense is null ? null : ToResponse(expense);
     }
 
@@ -112,7 +112,7 @@ public class ExpenseService : IExpenseService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var expense = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var expense = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (expense is null) return null;
 
         if (!string.IsNullOrWhiteSpace(request.PayerUserId))
@@ -131,7 +131,7 @@ public class ExpenseService : IExpenseService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var expense = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var expense = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (expense is null) return false;
         var result = await _expenses.DeleteOneAsync(item => item.Id == id, cancellationToken);
         return result.DeletedCount == 1;
@@ -141,13 +141,14 @@ public class ExpenseService : IExpenseService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
         var expense = await _expenses.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (expense is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, expense.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, expense.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? expense
             : null;
     }

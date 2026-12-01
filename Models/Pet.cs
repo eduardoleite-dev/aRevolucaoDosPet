@@ -127,6 +127,19 @@ public class Pet
 
     [BsonElement("deleted_at")]
     public DateTime? DeletedAt { get; set; }
+
+    [BsonElement("archived_at")]
+    public DateTime? ArchivedAt { get; set; }
+
+    [BsonElement("archive_reason")]
+    [BsonRepresentation(BsonType.String)]
+    public PetArchiveReason? ArchiveReason { get; set; }
+
+    [BsonElement("archive_note")]
+    public string? ArchiveNote { get; set; }
+
+    [BsonElement("hidden_at")]
+    public DateTime? HiddenAt { get; set; }
 }
 
 public class PetMedication
@@ -142,4 +155,4 @@ public class PetMedication
 
     [BsonElement("started_at")]
     public DateTime StartedAt { get; set; }
-}
+}

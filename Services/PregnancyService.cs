@@ -89,7 +89,7 @@ public class PregnancyService : IPregnancyService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var pregnancy = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var pregnancy = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.View, cancellationToken);
         return pregnancy is null ? null : ToResponse(pregnancy);
     }
 
@@ -100,7 +100,7 @@ public class PregnancyService : IPregnancyService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var pregnancy = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var pregnancy = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (pregnancy is null) return null;
         await RequireFemalePetAsync(pregnancy.PetId, currentUserId, isAdministrator, cancellationToken);
 
@@ -115,7 +115,7 @@ public class PregnancyService : IPregnancyService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var pregnancy = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var pregnancy = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (pregnancy is null) return false;
 
         var result = await _pregnancies.DeleteOneAsync(item => item.Id == id, cancellationToken);
@@ -131,7 +131,7 @@ public class PregnancyService : IPregnancyService
         var pet = await _pets.Find(item => item.Id == petId && item.DeletedAt == null)
             .FirstOrDefaultAsync(cancellationToken);
         if (pet is null) throw new PregnancyPetNotFoundException();
-        if (!isAdministrator && !PetRecordHelper.CanEdit(pet, currentUserId)) throw new RecordPermissionException();
+        await PetRecordHelper.EnsureAccessAsync(_pets, pet, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (pet.Sex != Sex.FEMALE) throw new PregnancyPetSexException();
         return pet;
     }
@@ -151,13 +151,14 @@ public class PregnancyService : IPregnancyService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
         var pregnancy = await _pregnancies.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (pregnancy is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, pregnancy.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, pregnancy.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? pregnancy
             : null;
     }

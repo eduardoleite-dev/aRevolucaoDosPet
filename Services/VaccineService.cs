@@ -92,7 +92,7 @@ public class VaccineService : IVaccineService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var vaccine = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var vaccine = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.View, cancellationToken);
         return vaccine is null ? null : ToResponse(vaccine);
     }
 
@@ -103,7 +103,7 @@ public class VaccineService : IVaccineService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var vaccine = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var vaccine = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (vaccine is null) return null;
 
         Apply(vaccine, request, DateTime.UtcNow);
@@ -117,7 +117,7 @@ public class VaccineService : IVaccineService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var vaccine = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var vaccine = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (vaccine is null) return false;
 
         var result = await _vaccines.DeleteOneAsync(item => item.Id == id, cancellationToken);
@@ -128,6 +128,7 @@ public class VaccineService : IVaccineService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
@@ -135,7 +136,7 @@ public class VaccineService : IVaccineService
         var vaccine = await _vaccines.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (vaccine is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, vaccine.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, vaccine.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? vaccine
             : null;
     }

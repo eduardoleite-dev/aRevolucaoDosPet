@@ -2,6 +2,7 @@ using aRevolucaoDosPet.DTOs;
 using aRevolucaoDosPet.Enums;
 using aRevolucaoDosPet.Models;
 using aRevolucaoDosPet.Services.Interfaces;
+using aRevolucaoDosPet.Services.Notifications;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -14,8 +15,11 @@ public class PostReactionService : IPostReactionService
     private readonly IMongoCollection<Pet> _pets;
     private readonly IPostService _postService;
 
-    public PostReactionService(IMongoDatabase database, IPostService postService)
+    private readonly INotificationPublisher _publisher;
+
+    public PostReactionService(IMongoDatabase database, IPostService postService, INotificationPublisher publisher)
     {
+        _publisher = publisher;
         _reactions = database.GetCollection<PostReaction>("PostReactions");
         _posts = database.GetCollection<Post>("Posts");
         _pets = database.GetCollection<Pet>("Pets");
@@ -80,6 +84,13 @@ public class PostReactionService : IPostReactionService
             item => item.Id == postId,
             Builders<Post>.Update.Inc(item => item.LikesCount, 1),
             cancellationToken: cancellationToken);
+        await _publisher.NotifyPetTutorsAsync(new PetNotification(
+            post.PetId,
+            currentUserId,
+            NotificationType.NEW_LIKE,
+            "Nova reação",
+            "{actor} reagiu a uma publicação de {pet}.",
+            new Dictionary<string, string> { ["postId"] = postId }), cancellationToken);
         return new PostReactionResult(ToResponse(reaction), true);
     }
 

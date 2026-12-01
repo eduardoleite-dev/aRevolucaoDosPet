@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using aRevolucaoDosPet.DTOs;
+using aRevolucaoDosPet.Extensions;
 using aRevolucaoDosPet.Enums;
 using aRevolucaoDosPet.Services;
 using aRevolucaoDosPet.Services.Interfaces;
@@ -15,7 +16,7 @@ public class ExpensesController : ControllerBase
 {
     private readonly IExpenseService _expenseService;
     private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
-    private bool IsAdministrator => false;
+    private bool IsAdministrator => User.IsAdministrator();
 
     public ExpensesController(IExpenseService expenseService) => _expenseService = expenseService;
 

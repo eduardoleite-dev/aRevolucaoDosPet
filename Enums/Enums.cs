@@ -47,6 +47,21 @@ public enum PetStatus
     FOR_ADOPTION
 }
 
+public enum PetArchiveReason
+{
+    DECEASED,
+    TRANSFERRED,
+    OTHER
+}
+
+public enum PetTransferStatus
+{
+    PENDING,
+    ACCEPTED,
+    DECLINED,
+    CANCELED
+}
+
 public enum PetSize
 {
     SMALL,
@@ -219,5 +234,37 @@ public enum NotificationType
     NEW_COMMENT,
     PET_NEARBY,
     EXPENSE_ALERT,
-    LOST_PET_ALERT
+    LOST_PET_ALERT,
+    PET_TRANSFER_REQUEST,
+    PET_TRANSFER_RESULT,
+    VET_LINK_REQUEST,
+    VET_LINK_RESULT,
+    REPORT_RESULT
+}
+
+public enum ReportTargetType
+{
+    POST,
+    COMMENT,
+    PET,
+    USER,
+    PLACE
+}
+
+public enum ReportReason
+{
+    SPAM,
+    INAPPROPRIATE,
+    HARASSMENT,
+    VIOLENCE,
+    FAKE,
+    ANIMAL_ABUSE,
+    OTHER
+}
+
+public enum ReportStatus
+{
+    OPEN,
+    UPHELD,
+    DISMISSED
 }

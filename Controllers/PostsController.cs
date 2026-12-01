@@ -37,6 +37,22 @@ public class PostsController : ControllerBase
         }
     }
 
+    [Authorize]
+    [HttpGet("feed")]
+    [ProducesResponseType<PagedResult<PostResponseDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetFeed([FromQuery] PostFeedFilter filter, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _postService.GetFeedAsync(CurrentUserId, filter.PageNumber, filter.PageSize, cancellationToken));
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
     [AllowAnonymous]
     [HttpGet("{id}")]
     [ProducesResponseType<PostResponseDto>(StatusCodes.Status200OK)]
@@ -71,6 +87,10 @@ public class PostsController : ControllerBase
         catch (PostAuthorNotFoundException)
         {
             return NotFound(new { message = "Autor não encontrado ou inativo." });
+        }
+        catch (PostPetArchivedException)
+        {
+            return Conflict(new { message = "Este pet está arquivado e não pode receber novos posts." });
         }
         catch (PostPermissionException)
         {

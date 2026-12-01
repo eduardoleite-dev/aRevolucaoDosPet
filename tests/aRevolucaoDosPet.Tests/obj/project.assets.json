@@ -2169,11 +2169,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\aRevolucaoDosPet.Tests.csproj",
+      "projectUniqueName": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\A revolucao\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\aRevolucaoDosPet.Tests.csproj",
       "projectName": "aRevolucaoDosPet.Tests",
-      "projectPath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\aRevolucaoDosPet.Tests.csproj",
+      "projectPath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\A revolucao\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\aRevolucaoDosPet.Tests.csproj",
       "packagesPath": "C:\\Users\\eduardo.leite\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\obj\\",
+      "outputPath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\A revolucao\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -2196,8 +2196,8 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
-            "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\aRevolucaoDosPet\\aRevolucaoDosPet.csproj": {
-              "projectPath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\aRevolucaoDosPet\\aRevolucaoDosPet.csproj"
+            "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\A revolucao\\aRevolucaoDosPet\\aRevolucaoDosPet.csproj": {
+              "projectPath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\A revolucao\\aRevolucaoDosPet\\aRevolucaoDosPet.csproj"
             }
           }
         }

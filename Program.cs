@@ -20,6 +20,8 @@ builder.Services.AddCors(options =>
 builder.Services.AddSwaggerConfig();
 builder.Services.AddMongoConfig(builder.Configuration);
 builder.Services.AddCloudinaryConfig(builder.Configuration);
+builder.Services.Configure<aRevolucaoDosPet.Services.Background.AppointmentReminderOptions>(
+    builder.Configuration.GetSection(aRevolucaoDosPet.Services.Background.AppointmentReminderOptions.SectionName));
 builder.Services.AddDependencyInjectionConfig();
 builder.Services.AddJwtConfig(builder.Configuration);
 
@@ -37,4 +39,4 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.Run();
+app.Run();

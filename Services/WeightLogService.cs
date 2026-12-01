@@ -79,7 +79,7 @@ public class WeightLogService : IWeightLogService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var weightLog = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var weightLog = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.View, cancellationToken);
         return weightLog is null ? null : ToResponse(weightLog);
     }
 
@@ -90,7 +90,7 @@ public class WeightLogService : IWeightLogService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var weightLog = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var weightLog = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (weightLog is null) return null;
 
         Apply(weightLog, request);
@@ -104,7 +104,7 @@ public class WeightLogService : IWeightLogService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var weightLog = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var weightLog = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (weightLog is null) return false;
 
         var result = await _weightLogs.DeleteOneAsync(item => item.Id == id, cancellationToken);
@@ -115,6 +115,7 @@ public class WeightLogService : IWeightLogService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
@@ -122,7 +123,7 @@ public class WeightLogService : IWeightLogService
         var weightLog = await _weightLogs.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (weightLog is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, weightLog.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, weightLog.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? weightLog
             : null;
     }

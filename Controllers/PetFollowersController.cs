@@ -21,6 +21,22 @@ public class PetFollowersController : ControllerBase
         _petService = petService;
     }
 
+    [HttpGet("following")]
+    [ProducesResponseType<PagedResult<PetPublicProfileDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetFollowing([FromQuery] PetFollowingFilter filter, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            return Ok(await _followerService.GetFollowingAsync(userId, filter, cancellationToken));
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
+
     [HttpGet("{petId}")]
     [ProducesResponseType<PagedResult<PetFollowerResponseDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

@@ -103,7 +103,7 @@ public class AppointmentService : IAppointmentService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var appointment = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var appointment = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.View, cancellationToken);
         return appointment is null ? null : ToResponse(appointment);
     }
 
@@ -114,7 +114,7 @@ public class AppointmentService : IAppointmentService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var appointment = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var appointment = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (appointment is null) return null;
 
         Apply(appointment, request, DateTime.UtcNow);
@@ -128,7 +128,7 @@ public class AppointmentService : IAppointmentService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var appointment = await FindAuthorizedAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var appointment = await FindAuthorizedAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (appointment is null) return false;
 
         var result = await _appointments.DeleteOneAsync(item => item.Id == id, cancellationToken);
@@ -139,6 +139,7 @@ public class AppointmentService : IAppointmentService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
@@ -146,7 +147,7 @@ public class AppointmentService : IAppointmentService
         var appointment = await _appointments.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (appointment is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, appointment.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, appointment.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? appointment
             : null;
     }

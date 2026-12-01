@@ -36,7 +36,7 @@ public class AuthService : IAuthService
             string.Equals(login, "usuarioMaster", StringComparison.OrdinalIgnoreCase) &&
             password == "62270208")
         {
-            return GenerateJwtToken("usuarioMaster", "Master");
+            return GenerateJwtToken("usuarioMaster", "Master", AccessLevel.ADMINISTRADOR);
         }
 
         var normalizedEmail = login.ToLowerInvariant();
@@ -55,10 +55,10 @@ public class AuthService : IAuthService
             .Set(u => u.UpdatedAt, now);
         await _usersCollection.UpdateOneAsync(u => u.Id == user.Id, update);
 
-        return GenerateJwtToken(user.Name, user.Id);
+        return GenerateJwtToken(user.Name, user.Id, user.AccessLevel);
     }
 
-    private LoginResponseDto GenerateJwtToken(string username, string userId)
+    private LoginResponseDto GenerateJwtToken(string username, string userId, AccessLevel accessLevel)
     {
         var secretKey = _configuration["JwtSettings__SecretKey"] 
                         ?? _configuration["JwtSettings:SecretKey"] 
@@ -74,7 +74,8 @@ public class AuthService : IAuthService
             Subject = new ClaimsIdentity(new[] 
             { 
                 new Claim(ClaimTypes.Name, username),
-                new Claim(ClaimTypes.NameIdentifier, userId)
+                new Claim(ClaimTypes.NameIdentifier, userId),
+                new Claim(ClaimTypes.Role, accessLevel.ToString())
             }),
             Expires = expiresAt,
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
@@ -83,6 +84,6 @@ public class AuthService : IAuthService
         var token = tokenHandler.CreateToken(tokenDescriptor);
         var tokenString = tokenHandler.WriteToken(token);
 
-        return new LoginResponseDto(tokenString, expiresAt, username, userId);
+        return new LoginResponseDto(tokenString, expiresAt, username, userId, accessLevel.ToString());
     }
 }

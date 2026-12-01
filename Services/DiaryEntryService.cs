@@ -74,7 +74,7 @@ public class DiaryEntryService : IDiaryEntryService
 
             if (!PetRecordHelper.CanEdit(pet, viewerUserId))
             {
-                if (!await PetRecordHelper.CanViewProfileAsync(pet, _petFollowers, viewerUserId, cancellationToken))
+                if (!await CanReadPublicEntriesAsync(pet, viewerUserId, cancellationToken))
                 {
                     return null;
                 }
@@ -160,10 +160,15 @@ public class DiaryEntryService : IDiaryEntryService
         if (isAdministrator || PetRecordHelper.CanEdit(pet, viewerUserId)) return ToResponse(entry);
         if (entry.IsPrivate) return null;
 
-        return await PetRecordHelper.CanViewProfileAsync(pet, _petFollowers, viewerUserId, cancellationToken)
+        return await CanReadPublicEntriesAsync(pet, viewerUserId, cancellationToken)
             ? ToResponse(entry)
             : null;
     }
+
+    // Seguidores (conforme a visibilidade do perfil) e veterinários com vínculo veem só as entradas não privadas.
+    private async Task<bool> CanReadPublicEntriesAsync(Pet pet, string? userId, CancellationToken cancellationToken) =>
+        await PetHealthAccess.HasVetAccessAsync(_pets, pet.Id, userId, PetAccess.View, cancellationToken) ||
+        await PetRecordHelper.CanViewProfileAsync(pet, _petFollowers, userId, cancellationToken);
 
     public async Task<DiaryEntryResponseDto?> UpdateAsync(
         string id,
@@ -172,7 +177,7 @@ public class DiaryEntryService : IDiaryEntryService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var entry = await FindEditableAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var entry = await FindEditableAsync(id, currentUserId, isAdministrator, PetAccess.Write, cancellationToken);
         if (entry is null) return null;
 
         await ValidateRelatedExpenseAsync(request.RelatedExpenseId, entry.PetId, cancellationToken);
@@ -187,7 +192,7 @@ public class DiaryEntryService : IDiaryEntryService
         bool isAdministrator,
         CancellationToken cancellationToken = default)
     {
-        var entry = await FindEditableAsync(id, currentUserId, isAdministrator, cancellationToken);
+        var entry = await FindEditableAsync(id, currentUserId, isAdministrator, PetAccess.TutorOnly, cancellationToken);
         if (entry is null) return false;
 
         var result = await _entries.DeleteOneAsync(item => item.Id == id, cancellationToken);
@@ -198,6 +203,7 @@ public class DiaryEntryService : IDiaryEntryService
         string id,
         string? currentUserId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(id, out _)) return null;
@@ -205,7 +211,7 @@ public class DiaryEntryService : IDiaryEntryService
         var entry = await _entries.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (entry is null) return null;
 
-        return await PetRecordHelper.AuthorizeExistingAsync(_pets, entry.PetId, currentUserId, isAdministrator, cancellationToken)
+        return await PetRecordHelper.AuthorizeExistingAsync(_pets, entry.PetId, currentUserId, isAdministrator, access, cancellationToken)
             ? entry
             : null;
     }

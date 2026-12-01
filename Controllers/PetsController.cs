@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using aRevolucaoDosPet.DTOs;
+using aRevolucaoDosPet.Extensions;
 using aRevolucaoDosPet.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +11,8 @@ namespace aRevolucaoDosPet.Controllers;
 [Route("api/[controller]")]
 public class PetsController : ControllerBase
 {
+    private const string ArchivedMessage = "Este pet está arquivado. Desarquive para editar.";
+
     private readonly IPetService _petService;
 
     public PetsController(IPetService petService)
@@ -77,7 +80,8 @@ public class PetsController : ControllerBase
             pet.Visibility,
             pet.FollowersCount,
             pet.PostsCount,
-            pet.CreatedAt));
+            pet.CreatedAt,
+            pet.ArchivedAt));
     }
 
     [Authorize]
@@ -142,6 +146,51 @@ public class PetsController : ControllerBase
         {
             return Conflict(new { message = "Este username já está em uso." });
         }
+        catch (PetArchivedException)
+        {
+            return Conflict(new { message = ArchivedMessage });
+        }
+    }
+
+    [Authorize]
+    [HttpPost("{id}/archive")]
+    [ProducesResponseType<PetResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Archive(string id, [FromBody] ArchivePetRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var pet = await _petService.ArchiveAsync(id, request, User.GetUserId(), cancellationToken);
+            return pet is null ? NotFound() : Ok(pet);
+        }
+        catch (PetPermissionException)
+        {
+            return Forbid();
+        }
+        catch (PetArchivedException)
+        {
+            return Conflict(new { message = "Este pet já está arquivado." });
+        }
+    }
+
+    [Authorize]
+    [HttpPost("{id}/unarchive")]
+    [ProducesResponseType<PetResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Unarchive(string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var pet = await _petService.UnarchiveAsync(id, User.GetUserId(), cancellationToken);
+            return pet is null ? NotFound() : Ok(pet);
+        }
+        catch (PetPermissionException)
+        {
+            return Forbid();
+        }
     }
 
     [Authorize]
@@ -165,4 +214,4 @@ public class PetsController : ControllerBase
             return Forbid();
         }
     }
-}
+}

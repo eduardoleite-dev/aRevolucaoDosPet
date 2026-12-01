@@ -56,12 +56,13 @@ internal static class PetRecordHelper
         string petId,
         string? userId,
         bool isAdministrator,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PetAccess access = PetAccess.Write)
     {
         var pet = await pets.Find(item => item.Id == petId && item.DeletedAt == null)
             .FirstOrDefaultAsync(cancellationToken);
         if (pet is null) throw new RecordPetNotFoundException();
-        if (!isAdministrator && !CanEdit(pet, userId)) throw new RecordPermissionException();
+        await EnsureAccessAsync(pets, pet, userId, isAdministrator, access, cancellationToken);
         return pet;
     }
 
@@ -71,12 +72,13 @@ internal static class PetRecordHelper
         string petId,
         string? userId,
         bool isAdministrator,
+        PetAccess access,
         CancellationToken cancellationToken)
     {
         var pet = await pets.Find(item => item.Id == petId && item.DeletedAt == null)
             .FirstOrDefaultAsync(cancellationToken);
         if (pet is null) return false;
-        if (!isAdministrator && !CanEdit(pet, userId)) throw new RecordPermissionException();
+        await EnsureAccessAsync(pets, pet, userId, isAdministrator, access, cancellationToken);
         return true;
     }
 
@@ -96,7 +98,22 @@ internal static class PetRecordHelper
         EnsureObjectId(petId, "petId");
         if (!isAdministrator)
         {
-            await RequireEditablePetAsync(pets, petId, userId, false, cancellationToken);
+            await RequireEditablePetAsync(pets, petId, userId, false, cancellationToken, PetAccess.View);
+        }
+    }
+
+    public static async Task EnsureAccessAsync(
+        IMongoCollection<Pet> pets,
+        Pet pet,
+        string? userId,
+        bool isAdministrator,
+        PetAccess access,
+        CancellationToken cancellationToken)
+    {
+        if (isAdministrator) return;
+        if (!await PetHealthAccess.IsAllowedAsync(pets, pet, userId, access, cancellationToken))
+        {
+            throw new RecordPermissionException();
         }
     }
 

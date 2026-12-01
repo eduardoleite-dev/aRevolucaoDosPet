@@ -61,6 +61,9 @@ public class Post
 
     [BsonElement("deleted_at")]
     public DateTime? DeletedAt { get; set; }
+
+    [BsonElement("hidden_at")]
+    public DateTime? HiddenAt { get; set; }
 }
 
 public class PostMedia

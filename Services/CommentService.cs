@@ -3,6 +3,7 @@ using aRevolucaoDosPet.DTOs;
 using aRevolucaoDosPet.Enums;
 using aRevolucaoDosPet.Models;
 using aRevolucaoDosPet.Services.Interfaces;
+using aRevolucaoDosPet.Services.Notifications;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.Linq;
@@ -17,8 +18,11 @@ public class CommentService : ICommentService
     private readonly IMongoCollection<User> _users;
     private readonly IPostService _postService;
 
-    public CommentService(IMongoDatabase database, IPostService postService)
+    private readonly INotificationPublisher _publisher;
+
+    public CommentService(IMongoDatabase database, IPostService postService, INotificationPublisher publisher)
     {
+        _publisher = publisher;
         _comments = database.GetCollection<Comment>("Comments");
         _posts = database.GetCollection<Post>("Posts");
         _pets = database.GetCollection<Pet>("Pets");
@@ -57,6 +61,7 @@ public class CommentService : ICommentService
         }
 
         var parentId = NormalizeOptional(request.ParentId);
+        Comment? parentComment = null;
         if (parentId is not null)
         {
             EnsureObjectId(parentId, "parentId");
@@ -68,6 +73,8 @@ public class CommentService : ICommentService
             {
                 throw new ArgumentException("Respostas só podem ser feitas a comentários de primeiro nível.");
             }
+
+            parentComment = parent;
         }
 
         var now = DateTime.UtcNow;
@@ -89,7 +96,33 @@ public class CommentService : ICommentService
             Builders<Post>.Update.Inc(item => item.CommentsCount, 1),
             cancellationToken: cancellationToken);
 
+        await NotifyCommentAsync(comment, post.PetId, parentComment, cancellationToken);
         return ToResponse(comment);
+    }
+
+    private async Task NotifyCommentAsync(
+        Comment comment,
+        string postPetId,
+        Comment? parentComment,
+        CancellationToken cancellationToken)
+    {
+        var data = new Dictionary<string, string> { ["postId"] = comment.PostId!, ["commentId"] = comment.Id };
+        var tutorsNotified = await _publisher.NotifyPetTutorsAsync(new PetNotification(
+            postPetId,
+            comment.AuthorUserId,
+            NotificationType.NEW_COMMENT,
+            "Novo comentário",
+            "{actor} comentou em uma publicação de {pet}.",
+            data), cancellationToken);
+
+        if (parentComment is null || tutorsNotified.Contains(parentComment.AuthorUserId)) return;
+        await _publisher.NotifyUserAsync(parentComment.AuthorUserId, new PetNotification(
+            postPetId,
+            comment.AuthorUserId,
+            NotificationType.NEW_COMMENT,
+            "Nova resposta",
+            "{actor} respondeu ao seu comentário.",
+            data), cancellationToken);
     }
 
     public async Task<PagedResult<CommentResponseDto>?> SearchAsync(
@@ -149,6 +182,8 @@ public class CommentService : ICommentService
             filters.Add(builder.Eq(comment => comment.DeletedAt, null));
         }
 
+        if (!isAdministrator) filters.Add(builder.Eq(comment => comment.HiddenAt, null));
+
         var query = filters.Count == 0 ? builder.Empty : builder.And(filters);
         var skip = (filter.PageNumber - 1) * filter.PageSize;
         var totalCount = await _comments.CountDocumentsAsync(query, cancellationToken: cancellationToken);
@@ -177,7 +212,7 @@ public class CommentService : ICommentService
         var comment = await _comments.Find(item => item.Id == id).FirstOrDefaultAsync(cancellationToken);
         if (comment is null) return null;
         if (isAdministrator) return ToResponse(comment);
-        if (comment.DeletedAt.HasValue) return null;
+        if (comment.DeletedAt.HasValue || comment.HiddenAt.HasValue) return null;
 
         if (comment.PostId is not null)
         {

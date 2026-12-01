@@ -1,5 +1,7 @@
 using aRevolucaoDosPet.Services;
 using aRevolucaoDosPet.Services.Interfaces;
+using aRevolucaoDosPet.Services.Background;
+using aRevolucaoDosPet.Services.Notifications;
 
 namespace aRevolucaoDosPet.Config;
 
@@ -29,7 +31,12 @@ public static class DependencyInjectionConfig
         services.AddScoped<IPlaceService, PlaceService>();
         services.AddScoped<IPlaceReviewService, PlaceReviewService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddHostedService<AppointmentReminderJob>();
+        services.AddScoped<IPetTransferService, PetTransferService>();
+        services.AddScoped<IPetVetLinkService, PetVetLinkService>();
+        services.AddScoped<IReportService, ReportService>();
         services.AddHostedService<MongoIndexInitializer>();
         return services;
     }
-}
+}

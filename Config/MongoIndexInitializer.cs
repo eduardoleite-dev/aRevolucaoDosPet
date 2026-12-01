@@ -26,6 +26,9 @@ public class MongoIndexInitializer : IHostedService
     private readonly IMongoCollection<Place> _places;
     private readonly IMongoCollection<PlaceReview> _placeReviews;
     private readonly IMongoCollection<Notification> _notifications;
+    private readonly IMongoCollection<PetTransfer> _petTransfers;
+    private readonly IMongoCollection<PetVetLink> _petVetLinks;
+    private readonly IMongoCollection<Report> _reports;
 
     public MongoIndexInitializer(IMongoDatabase database)
     {
@@ -33,6 +36,7 @@ public class MongoIndexInitializer : IHostedService
         _userSettings = database.GetCollection<UserSettings>("UserSettings");
         _pets = database.GetCollection<Pet>("Pets");
         _petFollowers = database.GetCollection<PetFollower>("PetFollowers");
+        _petTransfers = database.GetCollection<PetTransfer>("PetTransfers");
         _posts = database.GetCollection<Post>("Posts");
         _postReactions = database.GetCollection<PostReaction>("PostReactions");
         _comments = database.GetCollection<Comment>("Comments");
@@ -49,6 +53,8 @@ public class MongoIndexInitializer : IHostedService
         _places = database.GetCollection<Place>("Places");
         _placeReviews = database.GetCollection<PlaceReview>("PlaceReviews");
         _notifications = database.GetCollection<Notification>("Notifications");
+        _petVetLinks = database.GetCollection<PetVetLink>("PetVetLinks");
+        _reports = database.GetCollection<Report>("Reports");
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -110,6 +116,20 @@ public class MongoIndexInitializer : IHostedService
                 new CreateIndexOptions { Name = "ix_pets_status" })
         };
         await _pets.Indexes.CreateManyAsync(petIndexes, cancellationToken);
+
+        var petTransferIndexes = new[]
+        {
+            new CreateIndexModel<PetTransfer>(
+                Builders<PetTransfer>.IndexKeys.Ascending(item => item.PetId).Ascending(item => item.Status),
+                new CreateIndexOptions { Name = "ix_pet_transfers_pet_status" }),
+            new CreateIndexModel<PetTransfer>(
+                Builders<PetTransfer>.IndexKeys.Ascending(item => item.ToUserId),
+                new CreateIndexOptions { Name = "ix_pet_transfers_to_user_id" }),
+            new CreateIndexModel<PetTransfer>(
+                Builders<PetTransfer>.IndexKeys.Ascending(item => item.FromUserId),
+                new CreateIndexOptions { Name = "ix_pet_transfers_from_user_id" })
+        };
+        await _petTransfers.Indexes.CreateManyAsync(petTransferIndexes, cancellationToken);
 
         var petFollowerIndexes = new[]
         {
@@ -310,7 +330,26 @@ public class MongoIndexInitializer : IHostedService
                 new CreateIndexOptions { Name = "ix_notifications_created_at" })
         };
         await _notifications.Indexes.CreateManyAsync(notificationIndexes, cancellationToken);
+
+        var petVetLinkIndexes = new[]
+        {
+            new CreateIndexModel<PetVetLink>(
+                Builders<PetVetLink>.IndexKeys.Ascending(link => link.PetId).Ascending(link => link.VetUserId),
+                new CreateIndexOptions { Name = "ix_pet_vet_links_pet_vet" }),
+            new CreateIndexModel<PetVetLink>(
+                Builders<PetVetLink>.IndexKeys.Ascending(link => link.VetUserId).Ascending(link => link.Status),
+                new CreateIndexOptions { Name = "ix_pet_vet_links_vet_status" })
+        };
+        await _petVetLinks.Indexes.CreateManyAsync(petVetLinkIndexes, cancellationToken);
+        var reportIndexes = new[]
+        {
+            new CreateIndexModel<Report>(Builders<Report>.IndexKeys.Ascending(report => report.Status).Descending(report => report.CreatedAt),
+                new CreateIndexOptions { Name = "ix_reports_status_created_at" }),
+            new CreateIndexModel<Report>(Builders<Report>.IndexKeys.Ascending(report => report.TargetType).Ascending(report => report.TargetId),
+                new CreateIndexOptions { Name = "ix_reports_target" })
+        };
+        await _reports.Indexes.CreateManyAsync(reportIndexes, cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-}
+}

@@ -191,6 +191,9 @@ public class PetSearchFilter
     public DateTime? DeletedAtFrom { get; set; }
     public DateTime? DeletedAtTo { get; set; }
     public bool IncludeDeleted { get; set; }
+    public bool IncludeArchived { get; set; }
+    // Lista somente os arquivados (aba "Arquivados").
+    public bool OnlyArchived { get; set; }
 }
 
 public record PetResponseDto(
@@ -231,7 +234,10 @@ public record PetResponseDto(
     int PostsCount,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    DateTime? DeletedAt
+    DateTime? DeletedAt,
+    DateTime? ArchivedAt,
+    PetArchiveReason? ArchiveReason,
+    string? ArchiveNote
 );
 
 public record PetPublicProfileDto(
@@ -249,8 +255,18 @@ public record PetPublicProfileDto(
     PetProfileVisibility Visibility,
     int FollowersCount,
     int PostsCount,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateTime? ArchivedAt
 );
+
+public class ArchivePetRequest
+{
+    [EnumDataType(typeof(PetArchiveReason))]
+    public required PetArchiveReason Reason { get; init; }
+
+    [StringLength(300)]
+    public string? Note { get; set; }
+}
 
 public class PetFollowerSearchFilter
 {
@@ -264,10 +280,19 @@ public class PetFollowerSearchFilter
     public string? FollowerPetId { get; set; }
 }
 
+public class PetFollowingFilter
+{
+    [Range(1, 1_000_000)]
+    public int PageNumber { get; set; } = 1;
+
+    [Range(1, 100)]
+    public int PageSize { get; set; } = 20;
+}
+
 public record PetFollowerResponseDto(
     string Id,
     string PetId,
     string? FollowerUserId,
     string? FollowerPetId,
     DateTime CreatedAt
-);
+);

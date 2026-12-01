@@ -96,6 +96,19 @@ public class PetsControllerSearchTests
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<PetResponseDto?> ArchiveAsync(
+            string id,
+            ArchivePetRequest request,
+            string? currentUserId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<PetResponseDto?> UnarchiveAsync(
+            string id,
+            string? currentUserId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<bool> DeleteAsync(
             string id,
             string? currentUserId,

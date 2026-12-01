@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "Vkc1fCRic98=",
+  "dgSpecHash": "dZuDCoQPLDw=",
   "success": true,
-  "projectFilePath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\aRevolucaoDosPet.Tests.csproj",
+  "projectFilePath": "C:\\Users\\eduardo.leite\\Documents\\Estudo\\Github\\A revolucao\\aRevolucaoDosPet\\tests\\aRevolucaoDosPet.Tests\\aRevolucaoDosPet.Tests.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\eduardo.leite\\.nuget\\packages\\bcrypt.net-next\\4.2.0\\bcrypt.net-next.4.2.0.nupkg.sha512",
     "C:\\Users\\eduardo.leite\\.nuget\\packages\\cloudinarydotnet\\1.29.3\\cloudinarydotnet.1.29.3.nupkg.sha512",
